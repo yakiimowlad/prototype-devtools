@@ -32,7 +32,7 @@ const body=$('ppBody'), P=$('ppPanel'), FAB=$('ppFab');
 const custom=JSON.parse(document.getElementById('prototype-devtools-config').textContent);
 const CONFIG={
   storageKey:'prototype-devtools:'+location.pathname,
-  basic:[],advanced:[],checks:[],
+  basic:[],advanced:[],controls:[],checks:[],
   ...custom,
   availability:{site:true,mweb:true,wide:true,app:false,...custom.availability},
   defaults:{view:'site',theme:'system',mwebWidth:390,appFull:false,...custom.defaults}
@@ -56,7 +56,6 @@ const CONFIG={
     js = js.replace("if(window.ResizeObserver) new ResizeObserver(fit).observe(stageEl);\n", "")
     js = js.replace("e.target.isContentEditable", "e.composedPath()[0].isContentEditable")
     js = js.replace("(e.target.tagName||'')", "(e.composedPath()[0].tagName||'')")
-    js = js.replace("f.when&&!f.when(state)", "f.when && state[f.when.key] !== f.when.equals")
     return css, shell, js
 
 

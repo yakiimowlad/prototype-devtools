@@ -136,6 +136,10 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
 [data-pp-theme=dark] .ppstate[data-status=ok]{color:#91d6aa}
 [data-pp-theme=dark] :is(.site,.mweb,.screen,.pp-demo-card){background:#202229}
 
+ .kgseg{flex-wrap:nowrap}
+.kgseg>button span{overflow:hidden;text-overflow:ellipsis}
+.kgseg svg{flex:none}
+.kgselect{display:block;width:100%;min-height:36px;border:0;border-radius:8px;padding:0 8px;background:var(--pp-fill);color:inherit;font:inherit}
 </style>
 </head>
 <body>
@@ -168,22 +172,21 @@ const CONFIG={
   storageKey:'prototype-devtools-demo-v1',
   // Статусы демо. В проекте заполните их по фактическим проверкам.
   checks:[['Сайт','ok','Демонстрационный экран сайта'],['Адаптив','unchecked','Пять ширин мобильной сцены в демо'],['МП','ok','Демонстрационный экран приложения'],['Тема','unchecked','Панель и сцена']],
-  basic:[
-    {section:'Вид',items:[
-      {type:'segment',key:'stage',options:[['current','Как сейчас'],['next','Как будет']]},
-      {type:'segment',key:'variant',label:'Вариант',options:[['A','А'],['B','Б']],when:s=>s.stage==='next'}
-    ]},
-    {section:'Данные',items:[
-      {type:'number',key:'amount',label:'Значение',min:0,max:8000,step:50,unit:'',chips:[500,1000,2000,4000]},
-      {type:'segment',key:'scenario',label:'Сценарий',options:[['s1','Первый'],['s2','Второй'],['s3','Третий']]}
-    ]}
+  basic:[],
+  controls:[
+    {role:'variant',type:'segment',key:'stage',options:[['current','Как сейчас'],['next','Как будет']]},
+    {role:'variant',type:'segment',key:'variant',label:'Вариант',options:[['A','А'],['B','Б']],when:{stage:'next'}},
+    {role:'scenario',type:'segment',key:'scenario',label:'Сценарий',options:[['s1','Первый'],['s2','Второй'],['s3','Третий']]},
+    {role:'data',type:'number',key:'amount',label:'Значение',min:0,max:8000,step:50,chips:[500,1000,2000,4000]},
+    {role:'subvariant',type:'segment',key:'subvariant',label:'Подвариант',when:{key:'variant',equals:'B'},options:[['compact','Компактный'],['detailed','Подробный']]},
+    {role:'version',type:'segment',key:'version',label:'Версия',when:{subvariant:'detailed',variant:'B'},options:[['v1','V1'],['v2','V2']]}
   ],
   advanced:[
     {type:'switch',key:'motion',label:'Анимация смены варианта'},
     {type:'switch',key:'showDetails',label:'Показывать дополнительные данные'},
     {type:'segment',key:'density',label:'Плотность',options:[['normal','Обычная'],['compact','Плотная']]}
   ],
-  defaults:{view:'site',theme:'system',mwebWidth:375,appFull:false,stage:'next',variant:'A',amount:1000,scenario:'s1',motion:true,showDetails:true,density:'normal'}
+  defaults:{view:'site',theme:'system',mwebWidth:375,appFull:false,stage:'next',variant:'A',subvariant:'compact',version:'v1',amount:1000,scenario:'s1',motion:true,showDetails:true,density:'normal'}
 };
 
 /* ================= ЭКРАН: замените содержимое на свой макет =================
@@ -194,6 +197,7 @@ function renderView(el,state,kind){
   const heading = variant === 'A' ? 'Обзор проекта' : variant === 'B' ? 'Детали проекта' : 'Проект';
   el.innerHTML = `<article class="pp-demo-card" data-variant="${esc(variant)}" data-density="${esc(state.density)}"><h1>${heading}</h1>
     <p>${kind==='app'?'Экран приложения':kind==='mweb'?'Мобильный веб':kind==='wide'?'Сайт на всю ширину':'Десктопный веб'}</p>
+    ${variant==='B' ? `<p>${state.subvariant==='compact'?'Компактный':`Подробный · ${esc(state.version.toUpperCase())}`}</p>` : ''}
     ${state.showDetails ? `<dl><dt>Значение</dt><dd>${esc(state.amount)}</dd><dt>Сценарий</dt><dd>${esc(({s1:'Первый',s2:'Второй',s3:'Третий'})[state.scenario])}</dd></dl>` : ''}
   </article>`;
   if(previous && previous!==variant && state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -249,17 +253,62 @@ function fit(){ const f=$('frame'); if(!f||mobileViewport.matches||state.view===
 
 /* ---------- элементы панели ---------- */
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-const seg=(key,opts,selected=state[key],enabled=()=>true)=>`<div class="kgseg" role="group" aria-label="${esc(({platform:'Платформа',view:'Адаптив сайта',theme:'Тема'})[key]??key)}" data-seg="${esc(key)}">${opts.map(([value,label])=>`<button type="button" data-v="${esc(value)}"${enabled(value)?'':' disabled'} aria-pressed="${String(selected)===String(value)}"><span>${esc(label)}</span></button>`).join('')}</div>`;
+const themeIcons={
+  system:'<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M6 14h4m-2-3v3"/>',
+  light:'<circle cx="8" cy="8" r="3"/><path d="M8 1v2m0 10v2M1 8h2m10 0h2M3 3l1 1m8 8 1 1m0-10-1 1m-8 8-1 1"/>',
+  dark:'<path d="M14 10a6 6 0 0 1-8-8 6.2 6.2 0 1 0 8 8Z"/>'
+};
+const themeIcon=value=>`<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${themeIcons[value]}</svg>`;
+const matches=rule=>{
+  if(!rule) return true;
+  if(typeof rule==='function') return rule(state);
+  if('key' in rule && 'equals' in rule) return state[rule.key]===rule.equals;
+  return Object.entries(rule).every(([key,value])=>state[key]===value);
+};
+const optionsFor=f=>(f.options??[]).filter(([, ,when])=>matches(when));
+const groups=[
+  ['Варианты',['variant','subvariant','version']],
+  ['Сценарии',['scenario','state']],
+  ['Данные',['data']]
+];
+const controls=CONFIG.controls??[];
+const groupsWithControls=[
+  ...groups.flatMap(([section,roles])=>{
+    const items=roles.flatMap(role=>controls.filter(f=>f.role===role));
+    return items.length?[{section,items}]:[];
+  }),
+  ...CONFIG.basic
+];
+const advancedFields=[...CONFIG.advanced,...controls.filter(f=>!groups.some(([,roles])=>roles.includes(f.role)))];
+const panelFields=[...groupsWithControls.flatMap(group=>group.items),...advancedFields];
+function normalizeChoices(){
+  for(const f of panelFields){
+    if(f.type!=='segment'||!matches(f.when)) continue;
+    const choices=optionsFor(f);
+    if(!choices.length||choices.some(([value])=>String(state[f.key])===String(value))) continue;
+    state[f.key]=(choices.find(([value])=>value===CONFIG.defaults[f.key])??choices[0])[0];
+  }
+}
+function selectField(key,label,opts){
+  return `<select class="kgselect" data-choice="${esc(key)}" aria-label="${esc(label)}">${opts.map(([value,name])=>`<option value="${esc(value)}"${String(state[key])===String(value)?' selected':''}>${esc(name)}</option>`).join('')}</select>`;
+}
+const seg=(key,opts,selected=state[key],enabled=()=>true)=>`<div class="kgseg" role="group" aria-label="${esc(({platform:'Платформа',view:'Адаптив сайта',theme:'Тема'})[key]??key)}" data-seg="${esc(key)}">${opts.map(([value,label])=>`<button type="button" data-v="${esc(value)}"${enabled(value)?'':' disabled'} aria-pressed="${String(selected)===String(value)}">${key==='theme'?themeIcon(value):''}<span>${esc(label)}</span></button>`).join('')}</div>`;
 const sw=(key,label)=>`<div class="kgrow" data-rowsw="${esc(key)}"><span class="t">${esc(label)}</span><button type="button" class="sw" role="switch" data-sw="${esc(key)}" aria-checked="${!!state[key]}" aria-label="${esc(label)}"><i></i></button></div>`;
 function field(f){
-  if(f.when&&!f.when(state)) return '';
+  if(!matches(f.when)) return '';
   if(f.type==='switch') return sw(f.key,f.label);
-  if(f.type==='segment') return `<div class="kgrowc">${f.label?`<div class="kgl">${esc(f.label)}</div>`:''}${seg(f.key,f.options)}</div>`;
+  if(f.type==='segment'){
+    const options=optionsFor(f);
+    if(options.length<2) return '';
+    const label=f.label??f.key;
+    const compact=options.length<=3 && options.every(([,name])=>Array.from(String(name)).length<=12);
+    return `<div class="kgrowc">${f.label?`<div class="kgl">${esc(label)}</div>`:''}${compact?seg(f.key,options):selectField(f.key,label,options)}</div>`;
+  }
   if(f.type==='number') return `<div class="kgrow"><span class="t">${esc(f.label)}</span><span class="stp"><button type="button" class="stb" data-step="${esc(f.key)}" data-d="-1" aria-label="Уменьшить"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="kgnum"><input type="number" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}"></span><button type="button" class="stb" data-step="${esc(f.key)}" data-d="1" aria-label="Увеличить"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9M7 2.5v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     <div class="kgrowc"><input type="range" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}">${f.chips?`<span class="chips">${f.chips.map(c=>`<button type="button" data-chip="${esc(f.key)}" data-v="${c}" aria-pressed="${state[f.key]===c}">${c}</button>`).join('')}</span>`:''}</div>`;
   return '';
 }
-const findField=key=>{ for(const s of CONFIG.basic) for(const f of s.items) if(f.key===key) return f; return CONFIG.advanced.find(f=>f.key===key); };
+const findField=key=>panelFields.find(f=>f.key===key);
 
 function drawPanel(){
   const advOpen=!!(body.querySelector('.kgx')&&body.querySelector('.kgx').open), top=body.scrollTop;
@@ -267,30 +316,30 @@ function drawPanel(){
   let h=`<section class="pps"><h3>Просмотр</h3><div class="kgstack">`
    +`<div class="kgg"><div class="kgrowc"><div class="kgl">Платформа</div>${seg('platform',[['web',mobileViewport.matches?'Моб':'Сайт'],['app','МП']],state.view==='app'?'app':'web',key=>key==='app'?availability.app:visibleModes().some(([view])=>view!=='app'&&availability[view]))}</div></div>`
    +(!mobileViewport.matches&&state.view!=='app'?`<div class="kgg"><div class="kgrowc"><div class="kgl">Адаптив сайта</div>${seg('view',webModes,state.view,key=>availability[key])}</div></div>`:'')
-   +`<div class="kgg"><div class="kgrowc"><div class="kgl">Тема</div>${seg('theme',[['system','Системная'],['light','Светлая'],['dark','Тёмная']])}</div></div>`
-   +(!mobileViewport.matches&&state.view==='mweb'?`<div class="kgg"><div class="kgrowc"><div class="kgl">Ширина экрана</div>${seg('mwebWidth',[[320,'320'],[375,'375'],[390,'390'],[420,'420'],[430,'430']])}</div></div>`:'')
-   +(!mobileViewport.matches&&state.view==='app'?`<div class="kgg">${sw('appFull','Экран целиком, как в макете')}</div>`:'')
+   +`<div class="kgg"><div class="kgrowc"><div class="kgl">Тема</div>${seg('theme',[['system','Авто'],['light','Светлая'],['dark','Тёмная']])}</div></div>`
+   +(!mobileViewport.matches&&state.view==='mweb'?`<div class="kgg"><div class="kgrowc"><div class="kgl">Ширина</div>${selectField('mwebWidth','Ширина',[[320,'320'],[375,'375'],[390,'390'],[420,'420'],[430,'430']])}</div></div>`:'')
+   +(!mobileViewport.matches&&state.view==='app'?`<div class="kgg">${sw('appFull','Экран целиком')}</div>`:'')
    +`</div></section>`;
-  CONFIG.basic.forEach(s=>{ const inner=s.items.map(field).filter(Boolean); if(inner.length) h+=`<section class="pps"><h3>${esc(s.section)}</h3><div class="kgg">${inner.join('')}</div></section>`; });
-  const adv=CONFIG.advanced.map(field).filter(Boolean);
+  groupsWithControls.forEach(s=>{ const inner=s.items.map(field).filter(Boolean); if(inner.length) h+=`<section class="pps"><h3>${esc(s.section)}</h3><div class="kgg">${inner.join('')}</div></section>`; });
+  const adv=advancedFields.map(field).filter(Boolean);
   if(adv.length) h+=`<section class="pps"><h3>Дополнительно</h3><div class="kgg"><details class="kgx"${advOpen?' open':''}><summary>Расширенные</summary><div class="kgadv">${adv.join('')}</div></details></div></section>`;
   if(CONFIG.checks?.length) h+=`<section class="pps"><h3>Готовность прототипа</h3><div class="kgg">${CONFIG.checks.map(([label,status,note])=>`<div class="ppcheck"><span>${esc(label)}<small>${esc(note)}</small></span><span class="ppstate" data-status="${esc(status)}">${status==='ok'?'✓ Проверено':status==='missing'?'! Нет версии':status==='issue'?'! Есть проблема':'• Нужна проверка'}</span></div>`).join('')}</div></section>`;
   h+='<p class="kgf">S — открыть и закрыть панель, Esc — закрыть.</p>';
   const active=body.getRootNode().activeElement;
-  const controls=[...body.querySelectorAll('button,input,summary')];
+  const controls=[...body.querySelectorAll('button,input,select,summary')];
   const focusIndex=controls.indexOf(active);
   const oldMarkup=focusIndex>=0?active.cloneNode(true):null;
   if(oldMarkup && active.parentElement?.dataset.seg) oldMarkup.dataset.group=active.parentElement.dataset.seg;
   body.innerHTML=h; body.scrollTop=top;
   if(oldMarkup){
-    const candidates=[...body.querySelectorAll('button,input,summary')];
+    const candidates=[...body.querySelectorAll('button,input,select,summary')];
     const signature=el=>JSON.stringify([el.tagName,el.type,el.parentElement?.dataset.seg ?? el.dataset.group,Object.entries(el.dataset).filter(([key])=>key!=='group'),el.getAttribute('aria-label'),el.textContent]);
     (candidates.find(el=>signature(el)===signature(oldMarkup)) ?? candidates[focusIndex] ?? $('ppClose')).focus({preventScroll:true});
   }
 }
 
-function set(key,val,opts){ state[key]=val; storeState(); if(opts&&opts.stage) drawStage(); else { const v=$('view'); if(v) renderView(v,state,state.view); } if(!(opts&&opts.keepPanel)) drawPanel(); }
-function setView(v){ if(!availability[v]||!visibleModes().some(([key])=>key===v)) return; preferredView=v; if(v!=='app') lastWeb=v; state.view=v; storeState(); drawStage(); drawPanel(); }
+function set(key,val,opts){ state[key]=val; normalizeChoices(); storeState(); if(opts&&opts.stage) drawStage(); else { const v=$('view'); if(v) renderView(v,state,state.view); } if(!(opts&&opts.keepPanel)) drawPanel(); }
+function setView(v){ if(!availability[v]||!visibleModes().some(([key])=>key===v)) return; preferredView=v; if(v!=='app') lastWeb=v; state.view=v; normalizeChoices(); storeState(); drawStage(); drawPanel(); }
 
 body.addEventListener('click',e=>{
   const s=e.target.closest('[data-seg] button');
@@ -305,6 +354,12 @@ body.addEventListener('click',e=>{
   const c=e.target.closest('[data-chip]'); if(c){ set(c.dataset.chip,+c.dataset.v); return; }
   const r=e.target.closest('[data-rowsw]');
   if(r){ const k=r.dataset.rowsw; set(k,!state[k],{stage:k==='appFull'}); }
+});
+body.addEventListener('change',e=>{
+  const key=e.target.dataset.choice;
+  if(!key) return;
+  const raw=e.target.value;
+  set(key,typeof CONFIG.defaults[key]==='number'?Number(raw):raw,{stage:key==='mwebWidth'});
 });
 body.addEventListener('input',e=>{ const k=e.target.dataset.num; if(!k) return; const f=findField(k), v=Math.max(f.min,Math.min(f.max,+e.target.value||0)); set(k,v,{keepPanel:true});
   body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ if(i!==e.target) i.value=v; });
@@ -322,7 +377,7 @@ let open=false;
 function setOpen(v,focus){ open=v; P.inert=!v; FAB.tabIndex=v?-1:0; P.classList.toggle('open',v); B.classList.toggle('ppopen',v); P.setAttribute('aria-hidden',!v); FAB.setAttribute('aria-expanded',v);
   if(focus){ if(v){ const f=P.querySelector('button'); if(f) f.focus({preventScroll:true}); } else FAB.focus({preventScroll:true}); } }
 $('ppClose').onclick=()=>setOpen(false,true);
-$('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); preferredView=CONFIG.defaults.view; lastWeb='site'; restoreView(); try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
+$('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); preferredView=CONFIG.defaults.view; lastWeb='site'; restoreView(); normalizeChoices(); try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
 addEventListener('keydown',e=>{ const tag=(e.target.tagName||'').toLowerCase(); if(e.key==='Escape'&&open){ setOpen(false,true); return; }
   if((e.key==='s'||e.key==='S'||e.code==='KeyS')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&!e.target.isContentEditable&&!/input|textarea|select/.test(tag)) setOpen(!open,true); });
 
@@ -339,11 +394,11 @@ FAB.addEventListener('click',e=>{ if(moved){ moved=false; e.preventDefault(); re
 
 /* ---------- старт ---------- */
 systemTheme.addEventListener('change',()=>{ if(state.theme==='system') drawStage(); });
-mobileViewport.addEventListener('change',()=>{ restoreView(); drawStage(); drawPanel(); });
+mobileViewport.addEventListener('change',()=>{ restoreView(); normalizeChoices(); drawStage(); drawPanel(); });
 addEventListener('resize',fit);
 if(window.ResizeObserver) new ResizeObserver(fit).observe(stageEl);
 const savedCorner=load(SK+':corner','tr');
-setCorner(['tl','tr','bl','br'].includes(savedCorner)?savedCorner:'tr'); drawStage(); drawPanel(); setOpen(open,false);
+setCorner(['tl','tr','bl','br'].includes(savedCorner)?savedCorner:'tr'); normalizeChoices(); drawStage(); drawPanel(); setOpen(open,false);
 /* доступ снаружи: Settings.state, Settings.set('amount', 1500) */
 window.PrototypeDevTools={state,set:(k,v)=>set(k,v,{stage:k==='mwebWidth'||k==='appFull'||k==='theme'}),view:setView,open:setOpen,corner:setCorner};
 })();
