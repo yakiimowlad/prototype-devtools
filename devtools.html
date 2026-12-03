@@ -41,7 +41,7 @@ body{min-height:100vh;background:var(--page);color:var(--text);font:14px/20px -a
 .ph dt{color:var(--sub)}.ph dd{margin:0;color:var(--text)}
 
 /* ---------- кнопка настроек ---------- */
-.ppfab,.pppanel{--pp-space-1:4px;--pp-radius-control:8px;--pp-radius-group:12px;--pp-size-icon:32px;--pp-size-target:44px;--pp-size-segment:36px;--pp-panel-width:320px;--pp-text:#1d1d1f;--pp-surface:#fff;--pp-panel-surface:rgba(246,246,246,.86);--pp-trigger-surface:rgba(255,255,255,.82);--pp-switch-off:#c9c9c9;--pp-selected:#fff;--pp-warning:#bd620b;--pp-critical:#c72e3c;--pp-ok:#267348;--pp-interaction:rgba(118,118,128,.2);--pp-pressed:rgba(118,118,128,.28);--pp-space-2:8px;--pp-space-4:16px;--pp-edge:max(var(--pp-space-4),env(safe-area-inset-left),env(safe-area-inset-right));--pp-sep:rgba(60,60,67,.18);--pp-sub:#6E6E73;--pp-fill:rgba(118,118,128,.12);font:13px/18px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,system-ui,sans-serif;color:var(--pp-text);-webkit-font-smoothing:antialiased}
+.ppfab,.pppanel{--pp-space-1:4px;--pp-radius-control:8px;--pp-radius-group:12px;--pp-size-icon:32px;--pp-size-target:44px;--pp-range-track:8px;--pp-range-thumb:20px;--pp-size-segment:36px;--pp-panel-width:320px;--pp-text:#1d1d1f;--pp-surface:#fff;--pp-panel-surface:rgba(246,246,246,.86);--pp-trigger-surface:rgba(255,255,255,.82);--pp-switch-off:#c9c9c9;--pp-selected:#fff;--pp-warning:#bd620b;--pp-critical:#c72e3c;--pp-ok:#267348;--pp-interaction:rgba(118,118,128,.2);--pp-pressed:rgba(118,118,128,.28);--pp-space-2:8px;--pp-space-4:16px;--pp-edge:max(var(--pp-space-4),env(safe-area-inset-left),env(safe-area-inset-right));--pp-sep:rgba(60,60,67,.18);--pp-sub:#6E6E73;--pp-fill:rgba(118,118,128,.12);font:13px/18px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,system-ui,sans-serif;color:var(--pp-text);-webkit-font-smoothing:antialiased}
 .ppfab{position:fixed;right:16px;top:16px;z-index:60;width:var(--pp-size-target);height:var(--pp-size-target);padding:0;border-radius:14px;border:.5px solid rgba(0,0,0,.1);background:var(--pp-trigger-surface);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 4px 16px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .15s,opacity .2s}
 .ppfab:hover{transform:scale(1.06)}
 .ppfab.br,.ppfab.bl{top:auto;bottom:24px}
@@ -102,7 +102,14 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
 .stb:active{transform:scale(.94);background:var(--pp-pressed)}
 .kgnum input{width:64px;height:var(--pp-size-icon);border:0;border-radius:7px;background:var(--pp-fill);padding:0 8px;text-align:right;font:inherit;color:var(--pp-text);-moz-appearance:textfield}
 .kgnum input::-webkit-outer-spin-button,.kgnum input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.pppanel input[type=range]{display:block;width:100%;margin:0;accent-color:var(--accent)}
+.pppanel input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:var(--pp-size-target);margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+.pppanel input[type=range]:focus-visible{outline:none}
+.pppanel input[type=range]::-webkit-slider-runnable-track{height:var(--pp-range-track);border:0;border-radius:var(--pp-radius-group);background:linear-gradient(to right,var(--accent) var(--pp-progress,0%),var(--pp-fill) var(--pp-progress,0%))}
+.pppanel input[type=range]::-moz-range-track{height:var(--pp-range-track);border:0;border-radius:var(--pp-radius-group);background:linear-gradient(to right,var(--accent) var(--pp-progress,0%),var(--pp-fill) var(--pp-progress,0%))}
+.pppanel input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:var(--pp-range-thumb);height:var(--pp-range-thumb);margin-top:calc((var(--pp-range-track) - var(--pp-range-thumb)) / 2);border:0;border-radius:50%;background:var(--accent)}
+.pppanel input[type=range]::-moz-range-thumb{width:var(--pp-range-thumb);height:var(--pp-range-thumb);border:0;border-radius:50%;background:var(--accent)}
+.pppanel input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent);outline-offset:3px}
+.pppanel input[type=range]:focus-visible::-moz-range-thumb{outline:2px solid var(--accent);outline-offset:3px}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;height:24px;padding:var(--pp-space-1) var(--pp-space-2);border:0;border-radius:var(--pp-radius-group);background:var(--pp-fill);color:var(--pp-text);font-family:inherit;font-size:12px;font-weight:500;line-height:16px;cursor:pointer}
@@ -426,6 +433,13 @@ function selectField(key,label,opts){
 }
 const seg=(key,opts,selected=state[key],enabled=()=>true)=>`<div class="kgseg" role="group" aria-label="${esc(({platform:'Платформа',view:'Адаптив сайта',theme:'Тема'})[key]??key)}" data-seg="${esc(key)}">${opts.map(([value,label])=>`<button type="button" data-v="${esc(value)}"${enabled(value)?'':' disabled'} aria-pressed="${String(selected)===String(value)}">${key==='theme'?themeIcon(value):''}<span>${esc(label)}</span></button>`).join('')}</div>`;
 const sw=(key,label)=>`<div class="kgrow" data-rowsw="${esc(key)}"><span class="t">${esc(label)}</span><button type="button" class="sw" role="switch" data-sw="${esc(key)}" aria-checked="${!!state[key]}" aria-label="${esc(label)}"><i></i></button></div>`;
+function rangeProgress(value,min,max){
+  return max>min? Math.max(0,Math.min(100,(value-min)/(max-min)*100)):0;
+}
+function updateNumericField(input,value){
+  input.value=value;
+  if(input.type==='range') input.style.setProperty('--pp-progress',rangeProgress(value,Number(input.min),Number(input.max))+'%');
+}
 function field(f){
   if(!matches(f.when)) return '';
   if(f.type==='switch') return sw(f.key,f.label);
@@ -437,7 +451,7 @@ function field(f){
     return `<div class="kgrowc">${f.label?`<div class="kgl">${esc(label)}</div>`:''}${compact?seg(f.key,options):selectField(f.key,label,options)}</div>`;
   }
   if(f.type==='number') return `<div class="kgrow"><span class="t">${esc(f.label)}</span><span class="stp"><button type="button" class="stb" data-step="${esc(f.key)}" data-d="-1" aria-label="Уменьшить"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="kgnum"><input type="number" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}"></span><button type="button" class="stb" data-step="${esc(f.key)}" data-d="1" aria-label="Увеличить"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9M7 2.5v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
-    <div class="kgrowc"><input type="range" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}">${f.chips?`<span class="chips">${f.chips.map(c=>`<button type="button" data-chip="${esc(f.key)}" data-v="${c}" aria-pressed="${state[f.key]===c}">${c}</button>`).join('')}</span>`:''}</div>`;
+    <div class="kgrowc"><input type="range" style="--pp-progress:${rangeProgress(state[f.key],f.min,f.max)}%" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}">${f.chips?`<span class="chips">${f.chips.map(c=>`<button type="button" data-chip="${esc(f.key)}" data-v="${c}" aria-pressed="${state[f.key]===c}">${c}</button>`).join('')}</span>`:''}</div>`;
   return '';
 }
 const findField=key=>panelFields.find(f=>f.key===key);
@@ -517,12 +531,12 @@ body.addEventListener('change',e=>{
   set(key,typeof CONFIG.defaults[key]==='number'?Number(raw):raw);
 });
 body.addEventListener('input',e=>{ const k=e.target.dataset.num; if(!k) return; const f=findField(k), v=Math.max(f.min,Math.min(f.max,+e.target.value||0)); set(k,v,{keepPanel:true});
-  body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ if(i!==e.target) i.value=v; });
+  body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ if(i!==e.target||i.type==='range') updateNumericField(i,v); });
   body.querySelectorAll(`[data-chip="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v)); });
 /* кнопки − и +: шаг по клику, удержание повторяет */
 (function(){ let t=null,iv=null; const stop=()=>{ clearTimeout(t); clearInterval(iv); };
   const step=b=>{ const k=b.dataset.step, f=findField(k), d=+b.dataset.d*f.step, v=Math.max(f.min,Math.min(f.max,state[k]+d)); set(k,v,{keepPanel:true});
-    body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ i.value=v; }); body.querySelectorAll(`[data-chip="${k}"]`).forEach(c=>c.setAttribute('aria-pressed',+c.dataset.v===v)); };
+    body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>updateNumericField(i,v)); body.querySelectorAll(`[data-chip="${k}"]`).forEach(c=>c.setAttribute('aria-pressed',+c.dataset.v===v)); };
   body.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-step]'); if(!b||e.button) return; step(b); t=setTimeout(()=>{ iv=setInterval(()=>step(b),70); },400); });
   addEventListener('pointerup',stop); addEventListener('pointercancel',stop);
   body.addEventListener('keydown',e=>{ const b=e.target.closest('[data-step]'); if(b&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); step(b); } }); })();
