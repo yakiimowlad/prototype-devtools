@@ -32,7 +32,7 @@ const body=$('ppBody'), P=$('ppPanel'), FAB=$('ppFab');
 const custom=JSON.parse(document.getElementById('prototype-devtools-config').textContent);
 const CONFIG={
   storageKey:'prototype-devtools:'+location.pathname,
-  basic:[],advanced:[],controls:[],checks:[],
+  basic:[],advanced:[],controls:[],checks:[],reviewVariants:[],
   ...custom,
   availability:{site:true,mweb:true,wide:true,app:false,...custom.availability},
   defaults:{view:'site',theme:'system',mwebWidth:390,appFull:false,...custom.defaults}
