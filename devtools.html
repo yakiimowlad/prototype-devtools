@@ -71,6 +71,9 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
 .ppib:hover{background:var(--pp-fill);color:var(--pp-text)}
 .ppcapture{order:1;display:grid;gap:var(--pp-space-1);padding:var(--pp-space-2) var(--pp-edge);padding-bottom:max(var(--pp-space-2),env(safe-area-inset-bottom))}
 .ppcapture-button{display:flex;align-items:center;justify-content:center;gap:var(--pp-space-2);min-height:var(--pp-size-segment);padding:var(--pp-space-2);border:0;border-radius:var(--pp-radius-control);color:var(--pp-text);background:var(--pp-surface);font:inherit;cursor:pointer}
+.ppcapture-actions{position:relative;display:grid;grid-template-columns:1fr var(--pp-size-target);background:var(--pp-surface);border-radius:var(--pp-radius-control)}
+.ppcapture-more{color:var(--pp-sub);min-height:var(--pp-size-target)}
+.ppcapture-menu{position:absolute;z-index:1;right:0;bottom:calc(100% + var(--pp-space-1));padding:var(--pp-space-1);background:var(--pp-surface);border-radius:var(--pp-radius-control);box-shadow:0 4px 16px #0003}
 .ppcapture-button:hover{background:var(--pp-fill)}
 .ppcapture-button:disabled{opacity:.55}
 #ppCaptureStatus{font-size:11px;color:var(--pp-sub)}
@@ -170,7 +173,11 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
   <button class="ppib" id="ppClose" type="button" aria-label="Закрыть панель" title="Закрыть (Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
  </span></header>
  <footer class="ppcapture">
+  <div class="ppcapture-actions">
   <button class="ppcapture-button" type="button" id="ppScreenshot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M16 7V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></svg>Скопировать скриншот</button>
+   <button class="ppcapture-button ppcapture-more" type="button" id="ppCaptureMore" aria-label="Другие варианты снимка" aria-expanded="false" aria-controls="ppCaptureMenu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+   <div class="ppcapture-menu" id="ppCaptureMenu" hidden><button class="ppcapture-button" type="button" id="ppCaptureFull">Скопировать всю страницу</button></div>
+  </div>
   <span id="ppCaptureStatus" role="status"></span>
  </footer>
  <div class="ppbody" id="ppBody"></div>
@@ -288,7 +295,7 @@ function visibleCapture(target){
   return {x:(left-box.left)/scale,y:(top-box.top)/scale,width:Math.max(1,Math.round((right-left)/scale)),height:Math.max(1,Math.round((bottom-top)/scale))};
 }
 
-async function snapshotNode(source,root){
+async function snapshotNode(source,root,expanded=null){
   if(source.nodeType!==1) return source.cloneNode(false);
   if(source.matches('script,style,link,#prototype-devtools,template')) return null;
   if(source.matches('iframe,video')) throw Error('Для этого экрана нужен собственный захват');
@@ -319,23 +326,29 @@ async function snapshotNode(source,root){
     copy.removeAttribute('srcset');
     copy.setAttribute('src',data);
   }
-  const children=await Promise.all([...source.childNodes].map(child=>snapshotNode(child,root)));
+  const children=await Promise.all([...source.childNodes].map(child=>snapshotNode(child,root,expanded)));
   // Offset content inside a scrolled box while preserving its clipping rectangle.
-  if((source.scrollLeft||source.scrollTop)&&source!==document.body){
+  if((source.scrollLeft||source.scrollTop)&&source!==document.body&&source!==expanded){
     for(const child of children){
       if(child?.style) child.style.translate=`${-source.scrollLeft}px ${-source.scrollTop}px`;
     }
   }
+  if(source===expanded) Object.assign(copy.style,{height:source.scrollHeight+'px',flex:'none',overflow:'visible'});
   copy.append(...children.filter(Boolean));
   if(source.matches('textarea,select')) copy.value=source.value;
   return copy;
 }
 
-async function screenshotBlob(){
-  if(typeof CONFIG.capture==='function') return CONFIG.capture({view:state.view});
+async function screenshotBlob(full=false){
+  if(typeof CONFIG.capture==='function') return CONFIG.capture({view:state.view,full});
   const target=captureTarget();
-  const {x,y,width,height}=visibleCapture(target);
-  const content=await snapshotNode(target,target);
+  if(!target) throw Error('Нет экрана для снимка');
+  const scroller=full&&target.matches('.screen')?target.querySelector('.view'):target;
+  const extra=full&&scroller!==target?Math.max(0,scroller.scrollHeight-scroller.clientHeight):0;
+  const bounds=full?{x:0,y:0,width:target.offsetWidth,height:Math.max(target.offsetHeight,target.scrollHeight)+extra}:visibleCapture(target);
+  const {x,y,width,height}=bounds;
+  const content=await snapshotNode(target,target,full?scroller:null);
+  if(full) Object.assign(content.style,{height:height+'px',overflow:'visible'});
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('width',width);
   svg.setAttribute('height',height);
@@ -361,13 +374,15 @@ async function screenshotBlob(){
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG недоступен')),'image/png'));
 }
 
-async function copyScreenshot(){
+async function copyScreenshot(full=false){
   const button=$('ppScreenshot'), status=$('ppCaptureStatus');
+  if(button.disabled) return;
   button.disabled=true;
+  $('ppCaptureMore').disabled=true;
   status.textContent='Готовлю снимок…';
   let png;
   try{
-    png=screenshotBlob();
+    png=screenshotBlob(full);
     // Keep clipboard.write in the click's user-activation window.
     if(!navigator.clipboard?.write||!window.ClipboardItem) throw Error('Буфер обмена недоступен');
     await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
@@ -379,7 +394,7 @@ async function copyScreenshot(){
       const url=URL.createObjectURL(data);
       const download=document.createElement('a');
       download.href=url;
-      download.download='prototype-'+state.view+'.png';
+      download.download='prototype-'+state.view+(full?'-full':'')+'.png';
       download.click();
       setTimeout(()=>URL.revokeObjectURL(url),2000);
       status.textContent='PNG скачан';
@@ -388,6 +403,7 @@ async function copyScreenshot(){
     }
   }finally{
     button.disabled=false;
+    $('ppCaptureMore').disabled=false;
   }
 }
 
@@ -552,12 +568,26 @@ body.addEventListener('input',e=>{ const k=e.target.dataset.num; if(!k) return; 
 
 /* ---------- открытие панели ---------- */
 let open=false;
-function setOpen(v,focus){ open=v; P.inert=!v; FAB.tabIndex=v?-1:0; P.classList.toggle('open',v); B.classList.toggle('ppopen',v); P.setAttribute('aria-hidden',!v); FAB.setAttribute('aria-expanded',v);
+function setOpen(v,focus){ if(!v) toggleCaptureMenu(false); open=v; P.inert=!v; FAB.tabIndex=v?-1:0; P.classList.toggle('open',v); B.classList.toggle('ppopen',v); P.setAttribute('aria-hidden',!v); FAB.setAttribute('aria-expanded',v);
   if(focus){ if(v){ const f=P.querySelector('button'); if(f) f.focus({preventScroll:true}); } else FAB.focus({preventScroll:true}); } }
-$('ppScreenshot').onclick=copyScreenshot;
+const captureMore=$('ppCaptureMore'), captureMenu=$('ppCaptureMenu'), captureFull=$('ppCaptureFull');
+function toggleCaptureMenu(show){
+  captureMenu.hidden=!show;
+  captureMore.setAttribute('aria-expanded',show);
+  if(show){
+    captureFull.textContent=state.view==='app'?'Скопировать весь экран':'Скопировать всю страницу';
+    captureFull.focus();
+  }else if(captureMenu.contains(captureMenu.getRootNode().activeElement)) captureMore.focus();
+}
+captureMore.onclick=()=>toggleCaptureMenu(captureMenu.hidden);
+captureFull.onclick=()=>{toggleCaptureMenu(false); copyScreenshot(true);};
+$('ppScreenshot').onclick=()=>{toggleCaptureMenu(false); copyScreenshot();};
+document.addEventListener('pointerdown',e=>{
+  if(!captureMenu.hidden&&!e.composedPath().includes(captureMenu)&&!e.composedPath().includes(captureMore)) toggleCaptureMenu(false);
+});
 $('ppClose').onclick=()=>setOpen(false,true);
 $('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); preferredView=CONFIG.defaults.view; lastWeb='site'; restoreView(); normalizeChoices(); try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
-addEventListener('keydown',e=>{ const tag=(e.target.tagName||'').toLowerCase(); if(e.key==='Escape'&&open){ setOpen(false,true); return; }
+addEventListener('keydown',e=>{ const tag=(e.target.tagName||'').toLowerCase(); if(e.key==='Escape'&&!captureMenu.hidden){ toggleCaptureMenu(false); return; } if(e.key==='Escape'&&open){ setOpen(false,true); return; }
   if((e.key==='s'||e.key==='S'||e.code==='KeyS')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&!e.target.isContentEditable&&!/input|textarea|select/.test(tag)) setOpen(!open,true); });
 
 /* ---------- кнопка: перетаскивается и прилипает к ближайшему углу ---------- */
