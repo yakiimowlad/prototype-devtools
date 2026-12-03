@@ -45,8 +45,9 @@ const CONFIG={
   document.documentElement.dataset.prototypeTheme=resolvedTheme;
   document.documentElement.style.colorScheme=resolvedTheme;
   document.documentElement.dataset.prototypeView=state.view;
+  document.documentElement.dataset.prototypeViewport=mobileViewport.matches?'mobile':'desktop';
   B.dispatchEvent(new CustomEvent('prototype-devtools:change',{
-    bubbles:true,composed:true,detail:{...state,resolvedTheme}
+    bubbles:true,composed:true,detail:{...state,resolvedTheme,deviceViewport:mobileViewport.matches?'mobile':'desktop'}
   }));
 }
 """ + js[end:]
