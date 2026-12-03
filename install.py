@@ -52,6 +52,8 @@ const CONFIG={
 }
 """ + js[end:]
     js = js.replace("if(opts&&opts.stage) drawStage(); else { const v=$('view'); if(v) renderView(v,state,state.view); }", "drawStage();")
+    js = js.replace("return state.view==='app' ? stageEl.querySelector('.screen,.device-view') : $('frame');",
+                    "return document.querySelector(custom.captureSelector ?? '[data-prototype-capture]') ?? document.body;")
     js = js.replace("addEventListener('resize',fit);\n", "")
     js = js.replace("if(window.ResizeObserver) new ResizeObserver(fit).observe(stageEl);\n", "")
     js = js.replace("e.target.isContentEditable", "e.composedPath()[0].isContentEditable")

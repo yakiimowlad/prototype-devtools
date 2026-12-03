@@ -69,6 +69,12 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
 .ppx{display:flex;gap:var(--pp-space-1)}
 .ppib{width:var(--pp-size-icon);height:var(--pp-size-icon);border:0;border-radius:var(--pp-radius-control);background:transparent;color:var(--pp-sub);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .ppib:hover{background:var(--pp-fill);color:var(--pp-text)}
+.ppcapture{order:1;display:grid;gap:var(--pp-space-1);padding:var(--pp-space-2) var(--pp-edge);padding-bottom:max(var(--pp-space-2),env(safe-area-inset-bottom))}
+.ppcapture-button{display:flex;align-items:center;justify-content:center;gap:var(--pp-space-2);min-height:var(--pp-size-segment);padding:var(--pp-space-2);border:0;border-radius:var(--pp-radius-control);color:var(--pp-text);background:var(--pp-surface);font:inherit;cursor:pointer}
+.ppcapture-button:hover{background:var(--pp-fill)}
+.ppcapture-button:disabled{opacity:.55}
+#ppCaptureStatus{font-size:11px;color:var(--pp-sub)}
+#ppCaptureStatus:empty{display:none}
 .ppbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--pp-space-4);overflow-y:auto;overscroll-behavior:contain;padding:var(--pp-space-4) var(--pp-edge);padding-bottom:max(var(--pp-space-4),env(safe-area-inset-bottom))}
 .ppbody>*{flex:none}
 .pps,.kgstack{display:flex;flex-direction:column;gap:var(--pp-space-2)}
@@ -156,6 +162,10 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
   <button class="ppib" id="ppReset" type="button" aria-label="Сбросить настройки" title="Сбросить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg></button>
   <button class="ppib" id="ppClose" type="button" aria-label="Закрыть панель" title="Закрыть (Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
  </span></header>
+ <footer class="ppcapture">
+  <button class="ppcapture-button" type="button" id="ppScreenshot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M16 7V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></svg>Скопировать скриншот</button>
+  <span id="ppCaptureStatus" role="status"></span>
+ </footer>
  <div class="ppbody" id="ppBody"></div>
 </aside>
 
@@ -254,6 +264,126 @@ function fit(){ const f=$('frame'); if(!f||mobileViewport.matches||state.view===
   if(state.view==='app'&&!state.appFull) z=Math.min(z,Math.max(1,innerHeight-48)/f.offsetHeight); f.style.zoom=z<1?z:''; }
 
 /* ---------- элементы панели ---------- */
+/* Capture the visible prototype viewport at its unscaled preview size. */
+function captureTarget(){
+  return state.view==='app' ? stageEl.querySelector('.screen,.device-view') : $('frame');
+}
+function visibleCapture(target){
+  if(!target) throw Error('Нет экрана для снимка');
+  const box=target.getBoundingClientRect();
+  const viewport=window.visualViewport;
+  const left=Math.max(viewport?.offsetLeft??0,box.left);
+  const top=Math.max(viewport?.offsetTop??0,box.top);
+  const right=Math.min((viewport?.offsetLeft??0)+(viewport?.width??innerWidth),box.right);
+  const bottom=Math.min((viewport?.offsetTop??0)+(viewport?.height??innerHeight),box.bottom);
+  const scale=box.width/target.offsetWidth || 1;
+  if(right<=left||bottom<=top) throw Error('Экран вне видимой области');
+  return {x:(left-box.left)/scale,y:(top-box.top)/scale,width:Math.max(1,Math.round((right-left)/scale)),height:Math.max(1,Math.round((bottom-top)/scale))};
+}
+
+async function snapshotNode(source,root){
+  if(source.nodeType!==1) return source.cloneNode(false);
+  if(source.matches('script,style,link,#prototype-devtools,template')) return null;
+  if(source.matches('iframe,video')) throw Error('Для этого экрана нужен собственный захват');
+  const copy=source.cloneNode(false);
+  const style=getComputedStyle(source);
+  for(const name of style) copy.style?.setProperty(name,style.getPropertyValue(name));
+  if(copy.style){
+    copy.style.setProperty('animation','none');
+    copy.style.setProperty('transition','none');
+    if(source===root){
+      Object.assign(copy.style,{position:'relative',inset:'auto',margin:'0',zoom:'1',transform:'none',boxSizing:'border-box',width:root.offsetWidth+'px',height:root.offsetHeight+'px'});
+    }
+  }
+  if(source.matches('input,textarea,select')){
+    copy.setAttribute('value',source.value);
+    if(source.matches('input')) copy.toggleAttribute('checked',source.checked);
+  }
+  if(source.matches('img') && source.currentSrc){
+    const response=await fetch(source.currentSrc);
+    if(!response.ok) throw Error('Изображение недоступно');
+    const blob=await response.blob();
+    const data=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=reject;
+      reader.readAsDataURL(blob);
+    });
+    copy.removeAttribute('srcset');
+    copy.setAttribute('src',data);
+  }
+  const children=await Promise.all([...source.childNodes].map(child=>snapshotNode(child,root)));
+  // Offset content inside a scrolled box while preserving its clipping rectangle.
+  if((source.scrollLeft||source.scrollTop)&&source!==document.body){
+    for(const child of children){
+      if(child?.style) child.style.translate=`${-source.scrollLeft}px ${-source.scrollTop}px`;
+    }
+  }
+  copy.append(...children.filter(Boolean));
+  if(source.matches('textarea,select')) copy.value=source.value;
+  return copy;
+}
+
+async function screenshotBlob(){
+  if(typeof CONFIG.capture==='function') return CONFIG.capture({view:state.view});
+  const target=captureTarget();
+  const {x,y,width,height}=visibleCapture(target);
+  const content=await snapshotNode(target,target);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width',width);
+  svg.setAttribute('height',height);
+  const clip=document.createElementNS(svg.namespaceURI,'foreignObject');
+  clip.setAttribute('width','100%');
+  clip.setAttribute('height','100%');
+  const scene=document.createElement('div');
+  const paper=getComputedStyle(target).backgroundColor;
+  scene.style.cssText=`position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${paper==='rgba(0, 0, 0, 0)'?(applyTheme()==='dark'?'#121212':'#fff'):paper}`;
+  const shifted=document.createElement('div');
+  shifted.style.cssText=`position:absolute;left:${-x}px;top:${-y}px`;
+  shifted.append(content);
+  scene.append(shifted);
+  clip.append(scene);
+  svg.append(clip);
+  const img=new Image();
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  await img.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=width;
+  canvas.height=height;
+  canvas.getContext('2d').drawImage(img,0,0);
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG недоступен')),'image/png'));
+}
+
+async function copyScreenshot(){
+  const button=$('ppScreenshot'), status=$('ppCaptureStatus');
+  button.disabled=true;
+  status.textContent='Готовлю снимок…';
+  let png;
+  try{
+    png=screenshotBlob();
+    // Keep clipboard.write in the click's user-activation window.
+    if(!navigator.clipboard?.write||!window.ClipboardItem) throw Error('Буфер обмена недоступен');
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+    status.textContent='Скриншот скопирован';
+  }catch{
+    try{
+      const data=await png;
+      if(!data) throw Error('PNG недоступен');
+      const url=URL.createObjectURL(data);
+      const download=document.createElement('a');
+      download.href=url;
+      download.download='prototype-'+state.view+'.png';
+      download.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+      status.textContent='PNG скачан';
+    }catch{
+      status.textContent='Не удалось сделать скриншот';
+    }
+  }finally{
+    button.disabled=false;
+  }
+}
+
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const themeIcons={
   system:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
@@ -401,6 +531,7 @@ body.addEventListener('input',e=>{ const k=e.target.dataset.num; if(!k) return; 
 let open=false;
 function setOpen(v,focus){ open=v; P.inert=!v; FAB.tabIndex=v?-1:0; P.classList.toggle('open',v); B.classList.toggle('ppopen',v); P.setAttribute('aria-hidden',!v); FAB.setAttribute('aria-expanded',v);
   if(focus){ if(v){ const f=P.querySelector('button'); if(f) f.focus({preventScroll:true}); } else FAB.focus({preventScroll:true}); } }
+$('ppScreenshot').onclick=copyScreenshot;
 $('ppClose').onclick=()=>setOpen(false,true);
 $('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); preferredView=CONFIG.defaults.view; lastWeb='site'; restoreView(); normalizeChoices(); try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
 addEventListener('keydown',e=>{ const tag=(e.target.tagName||'').toLowerCase(); if(e.key==='Escape'&&open){ setOpen(false,true); return; }
