@@ -19,6 +19,8 @@ body{min-height:100vh;background:var(--page);color:var(--text);font:14px/20px -a
 /* ---------- сцена: сайт, мобильная версия сайта, приложение ---------- */
 .stage{padding-block:24px 48px;padding-inline:16px;display:flex;justify-content:center;overflow:clip}
 .site{width:1440px;flex:none;background:#fff;box-shadow:0 0 0 1px var(--line);transform-origin:top center}
+.stage.wide{padding:0}
+.site.wide{width:100%;min-height:100dvh;box-shadow:none}
 .site-top{height:72px;display:flex;align-items:center;padding:0 40px;border-bottom:1px solid var(--line);font-weight:600}
 .mweb{flex:none;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:clip;box-shadow:0 12px 40px rgba(0,0,0,.12);transition:width .2s}
 .mweb-top{height:56px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);font-weight:600}
@@ -116,6 +118,18 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
 .pp-demo-card p{color:var(--sub);margin:0}
 .pp-demo-card dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
 .pp-demo-card dd{margin:0;font-variant-numeric:tabular-nums}
+/* Theme colors shared by the demo and embedded Shadow DOM. */
+[data-pp-theme=dark]{color-scheme:dark;--accent:#8ca5ff;--page:#151619;--line:#393b42;--text:#f0f1f5;--sub:#adb0bc}
+[data-pp-theme=dark] .ppfab,[data-pp-theme=dark] .pppanel{color:#f0f1f5;--pp-sep:#41434c;--pp-sub:#b6b9c5;--pp-fill:#363942;background:#24262d;border-color:#41434c}
+[data-pp-theme=dark] :is(.kgg,.kgseg>button[aria-pressed=true]){background:#333640}
+[data-pp-theme=dark] :is(.kgseg>button,.chips button,.kgnum input,.stb,.ppib:hover){color:#f0f1f5}
+[data-pp-theme=dark] .chips button[aria-pressed=true]{color:#11182a}
+[data-pp-theme=dark] .sw{background:#535766}
+[data-pp-theme=dark] .sw[aria-checked=true]{background:var(--accent)}
+[data-pp-theme=dark] .ppstate{color:#f0c77f}
+[data-pp-theme=dark] .ppstate[data-status=ok]{color:#91d6aa}
+[data-pp-theme=dark] :is(.site,.mweb,.screen,.pp-demo-card){background:#202229}
+.kgseg[data-seg=view]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -147,7 +161,7 @@ body.ppopen .ppfab{opacity:0;pointer-events:none}
 const CONFIG={
   storageKey:'prototype-devtools-demo-v1',
   // Статусы демо. В проекте заполните их по фактическим проверкам.
-  checks:[['Сайт','ok','Демонстрационный экран сайта'],['Адаптив','unchecked','Пять ширин мобильной сцены в демо'],['МП','ok','Демонстрационный экран приложения']],
+  checks:[['Сайт','ok','Демонстрационный экран сайта'],['Адаптив','unchecked','Пять ширин мобильной сцены в демо'],['МП','ok','Демонстрационный экран приложения'],['Тема','unchecked','Панель и сцена']],
   basic:[
     {section:'Вид',items:[
       {type:'segment',key:'stage',options:[['current','Как сейчас'],['next','Как будет']]},
@@ -163,7 +177,7 @@ const CONFIG={
     {type:'switch',key:'showDetails',label:'Показывать дополнительные данные'},
     {type:'segment',key:'density',label:'Плотность',options:[['normal','Обычная'],['compact','Плотная']]}
   ],
-  defaults:{view:'site',mwebWidth:375,appFull:false,stage:'next',variant:'A',amount:1000,scenario:'s1',motion:true,showDetails:true,density:'normal'}
+  defaults:{view:'site',theme:'system',mwebWidth:375,appFull:false,stage:'next',variant:'A',amount:1000,scenario:'s1',motion:true,showDetails:true,density:'normal'}
 };
 
 /* ================= ЭКРАН: замените содержимое на свой макет =================
@@ -173,7 +187,7 @@ function renderView(el,state,kind){
   const variant = state.stage === 'next' ? state.variant : 'current';
   const heading = variant === 'A' ? 'Обзор проекта' : variant === 'B' ? 'Детали проекта' : 'Проект';
   el.innerHTML = `<article class="pp-demo-card" data-variant="${esc(variant)}" data-density="${esc(state.density)}"><h1>${heading}</h1>
-    <p>${kind==='app'?'Экран приложения':kind==='mweb'?'Мобильный веб':'Десктопный веб'}</p>
+    <p>${kind==='app'?'Экран приложения':kind==='mweb'?'Мобильный веб':kind==='wide'?'Сайт на всю ширину':'Десктопный веб'}</p>
     ${state.showDetails ? `<dl><dt>Значение</dt><dd>${esc(state.amount)}</dd><dt>Сценарий</dt><dd>${esc(({s1:'Первый',s2:'Второй',s3:'Третий'})[state.scenario])}</dd></dl>` : ''}
   </article>`;
   if(previous && previous!==variant && state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -188,26 +202,37 @@ const load=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.
 const save=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
 const SK=CONFIG.storageKey;
 const state=Object.assign({},CONFIG.defaults,load(SK,{}));
-const ICON={site:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
- app:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>'};
-const availability=CONFIG.availability ?? {site:true,mweb:true,app:true};
-if(!availability[state.view]) state.view=['site','mweb','app'].find(k=>availability[k]) ?? CONFIG.defaults.view;
-let lastSite=state.view==='mweb'?'mweb':'site';
+const modes=[['site','Сайт · ноутбук'],['mweb','Сайт · телефон'],['wide','Сайт · 4К'],['app','МП']];
+const availability={site:true,mweb:true,wide:true,app:true,...CONFIG.availability};
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const resolved=state.theme==='dark'||(state.theme==='system'&&systemTheme.matches)?'dark':'light';
+  B.dataset.ppTheme=resolved;
+  return resolved;
+}
+function restoreView(){
+  if(!availability[state.view]) state.view=modes.find(([key])=>availability[key])?.[0] ?? 'site';
+  if(!['system','light','dark'].includes(state.theme)) state.theme='system';
+}
+restoreView();
 
 /* ---------- сцена ---------- */
 function drawStage(){
-  if(state.view==='site') stageEl.innerHTML='<div class="site" id="frame"><div class="site-top">Сайт, 1440</div><div class="view" id="view"></div></div>';
+  applyTheme();
+  stageEl.classList.toggle('wide',state.view==='wide');
+  if(state.view==='wide') stageEl.innerHTML='<div class="site wide" id="frame"><div class="view" id="view"></div></div>';
+  else if(state.view==='site') stageEl.innerHTML='<div class="site" id="frame"><div class="site-top">Сайт, 1440</div><div class="view" id="view"></div></div>';
   else if(state.view==='mweb') stageEl.innerHTML=`<div class="mweb" id="frame" style="width:${state.mwebWidth}px"><div class="mweb-top">Мобильная версия сайта</div><div class="view" id="view"></div></div>`;
   else stageEl.innerHTML=`<div class="phone${state.appFull?' full':''}" id="frame"><div class="screen"><div class="status">16:41</div><div class="app-top">Приложение</div><div class="view" id="view"></div></div></div>`;
   renderView($('view'),state,state.view); fit();
 }
 /* макет вписывается в свободную ширину и, для телефона, в высоту окна */
-function fit(){ const f=$('frame'); if(!f) return; f.style.zoom=''; const w=Math.max(1,stageEl.clientWidth-32); let z=Math.min(1,w/f.offsetWidth);
+function fit(){ const f=$('frame'); if(!f||state.view==='wide') return; f.style.zoom=''; const w=Math.max(1,stageEl.clientWidth-32); let z=Math.min(1,w/f.offsetWidth);
   if(state.view==='app'&&!state.appFull) z=Math.min(z,Math.max(1,innerHeight-48)/f.offsetHeight); f.style.zoom=z<1?z:''; }
 
 /* ---------- элементы панели ---------- */
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-const seg=(key,opts)=>`<div class="kgseg" role="group" aria-label="${esc(key)}" data-seg="${esc(key)}">${opts.map(o=>`<button type="button" data-v="${esc(o[0])}"${key==='view:main'&&(o[0]==='app'?!availability.app:!availability.site&&!availability.mweb)?' disabled':''} aria-pressed="${String(state[key])===String(o[0])}">${o[2]||''}<span>${esc(o[1])}</span></button>`).join('')}</div>`;
+const seg=(key,opts)=>`<div class="kgseg" role="group" aria-label="${esc(({view:'Режим просмотра',theme:'Тема'})[key]??key)}" data-seg="${esc(key)}">${opts.map(o=>`<button type="button" data-v="${esc(o[0])}"${key==='view'&&!availability[o[0]]?' disabled':''} aria-pressed="${String(state[key])===String(o[0])}">${o[2]||''}<span>${esc(o[1])}</span></button>`).join('')}</div>`;
 const sw=(key,label)=>`<div class="kgrow" data-rowsw="${esc(key)}"><span class="t">${esc(label)}</span><button type="button" class="sw" role="switch" data-sw="${esc(key)}" aria-checked="${!!state[key]}" aria-label="${esc(label)}"><i></i></button></div>`;
 function field(f){
   if(f.when&&!f.when(state)) return '';
@@ -223,17 +248,17 @@ function drawPanel(){
   const advOpen=!!(body.querySelector('.kgx')&&body.querySelector('.kgx').open), top=body.scrollTop;
   /* служебная часть: сайт, приложение, мобильная версия, ширина, экран целиком */
   let h=`<section class="pps"><h3>Просмотр</h3><div class="kgstack">`
-   +seg('view:main',[['site','Сайт',ICON.site],['app','МП',ICON.app]]).replace(/aria-pressed="[^"]*"/g,'').replace(/data-v="site"/,`data-v="site" aria-pressed="${state.view!=='app'}"`).replace(/data-v="app"/,`data-v="app" aria-pressed="${state.view==='app'}"`)
-   +(state.view!=='app'&&availability.site&&availability.mweb?`<div class="kgg">${sw('__mweb','Мобильная версия сайта').replace(/aria-checked="[^"]*"/,`aria-checked="${state.view==='mweb'}"`)}</div>`:'')
+   +seg('view',modes)
+   +`<div class="kgg"><div class="kgrowc"><div class="kgl">Тема</div>${seg('theme',[['system','Системная'],['light','Светлая'],['dark','Тёмная']])}</div></div>`
    +(state.view==='mweb'?`<div class="kgg"><div class="kgrowc"><div class="kgl">Ширина экрана</div>${seg('mwebWidth',[[320,'320'],[375,'375'],[390,'390'],[420,'420'],[430,'430']])}</div></div>`:'')
    +(state.view==='app'?`<div class="kgg">${sw('appFull','Экран целиком, как в макете')}</div>`:'')
    +`</div></section>`;
   CONFIG.basic.forEach(s=>{ const inner=s.items.map(field).filter(Boolean); if(inner.length) h+=`<section class="pps"><h3>${esc(s.section)}</h3><div class="kgg">${inner.join('')}</div></section>`; });
   const adv=CONFIG.advanced.map(field).filter(Boolean);
   if(adv.length) h+=`<section class="pps"><h3>Дополнительно</h3><div class="kgg"><details class="kgx"${advOpen?' open':''}><summary>Расширенные</summary><div class="kgadv">${adv.join('')}</div></details></div></section>`;
-  if(CONFIG.checks?.length) h+=`<section class="kks"><h3>Готовность прототипа</h3><div class="kgg">${CONFIG.checks.map(([label,status,note])=>`<div class="ppcheck"><span>${esc(label)}<small>${esc(note)}</small></span><span class="ppstate" data-status="${esc(status)}">${status==='ok'?'✓ Проверено':status==='missing'?'! Нет версии':status==='issue'?'! Есть проблема':'• Нужна проверка'}</span></div>`).join('')}</div></section>`;
+  if(CONFIG.checks?.length) h+=`<section class="pps"><h3>Готовность прототипа</h3><div class="kgg">${CONFIG.checks.map(([label,status,note])=>`<div class="ppcheck"><span>${esc(label)}<small>${esc(note)}</small></span><span class="ppstate" data-status="${esc(status)}">${status==='ok'?'✓ Проверено':status==='missing'?'! Нет версии':status==='issue'?'! Есть проблема':'• Нужна проверка'}</span></div>`).join('')}</div></section>`;
   h+='<p class="kgf">S — открыть и закрыть панель, Esc — закрыть.</p>';
-  const active=document.activeElement;
+  const active=body.getRootNode().activeElement;
   const controls=[...body.querySelectorAll('button,input,summary')];
   const focusIndex=controls.indexOf(active);
   const oldMarkup=focusIndex>=0?active.cloneNode(true):null;
@@ -247,16 +272,17 @@ function drawPanel(){
 }
 
 function set(key,val,opts){ state[key]=val; save(SK,state); if(opts&&opts.stage) drawStage(); else { const v=$('view'); if(v) renderView(v,state,state.view); } if(!(opts&&opts.keepPanel)) drawPanel(); }
-function setView(v){ if(!availability[v]) return; state.view=v; if(v!=='app') lastSite=v; save(SK,state); drawStage(); drawPanel(); }
+function setView(v){ if(!availability[v]) return; state.view=v; save(SK,state); drawStage(); drawPanel(); }
 
 body.addEventListener('click',e=>{
   const s=e.target.closest('[data-seg] button');
   if(s){ const key=s.parentNode.dataset.seg, raw=s.dataset.v;
-    if(key==='view:main'){ if(raw==='app') setView('app'); else if(state.view==='app') setView(availability[lastSite]?lastSite:(availability.site?'site':'mweb')); return; }
+    if(key==='view'){ setView(raw); return; }
+    if(key==='theme'){ set(key,raw,{stage:true}); return; }
     const num=typeof CONFIG.defaults[key]==='number'; set(key,num?+raw:raw,{stage:key==='mwebWidth'}); return; }
   const c=e.target.closest('[data-chip]'); if(c){ set(c.dataset.chip,+c.dataset.v); return; }
   const r=e.target.closest('[data-rowsw]');
-  if(r){ const k=r.dataset.rowsw; if(k==='__mweb'){ setView(state.view==='mweb'?'site':'mweb'); return; } set(k,!state[k],{stage:k==='appFull'}); }
+  if(r){ const k=r.dataset.rowsw; set(k,!state[k],{stage:k==='appFull'}); }
 });
 body.addEventListener('input',e=>{ const k=e.target.dataset.num; if(!k) return; const f=findField(k), v=Math.max(f.min,Math.min(f.max,+e.target.value||0)); set(k,v,{keepPanel:true});
   body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ if(i!==e.target) i.value=v; });
@@ -274,7 +300,7 @@ let open=false;
 function setOpen(v,focus){ open=v; P.inert=!v; FAB.tabIndex=v?-1:0; P.classList.toggle('open',v); B.classList.toggle('ppopen',v); P.setAttribute('aria-hidden',!v); FAB.setAttribute('aria-expanded',v);
   if(focus){ if(v){ const f=P.querySelector('button'); if(f) f.focus({preventScroll:true}); } else FAB.focus({preventScroll:true}); } }
 $('ppClose').onclick=()=>setOpen(false,true);
-$('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); if(!availability[state.view]) state.view=['site','mweb','app'].find(k=>availability[k]) ?? CONFIG.defaults.view; lastSite=availability.site?'site':'mweb'; try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
+$('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); restoreView(); try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
 addEventListener('keydown',e=>{ const tag=(e.target.tagName||'').toLowerCase(); if(e.key==='Escape'&&open){ setOpen(false,true); return; }
   if((e.key==='s'||e.key==='S'||e.code==='KeyS')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&!e.target.isContentEditable&&!/input|textarea|select/.test(tag)) setOpen(!open,true); });
 
@@ -290,12 +316,13 @@ FAB.addEventListener('pointerup',endDrag); FAB.addEventListener('pointercancel',
 FAB.addEventListener('click',e=>{ if(moved){ moved=false; e.preventDefault(); return; } setOpen(true,true); });
 
 /* ---------- старт ---------- */
+systemTheme.addEventListener('change',()=>{ if(state.theme==='system') drawStage(); });
 addEventListener('resize',fit);
 if(window.ResizeObserver) new ResizeObserver(fit).observe(stageEl);
 const savedCorner=load(SK+':corner','tr');
 setCorner(['tl','tr','bl','br'].includes(savedCorner)?savedCorner:'tr'); drawStage(); drawPanel(); setOpen(open,false);
 /* доступ снаружи: Settings.state, Settings.set('amount', 1500) */
-window.PrototypeDevTools={state,set:(k,v)=>set(k,v,{stage:k==='mwebWidth'||k==='appFull'}),view:setView,open:setOpen,corner:setCorner};
+window.PrototypeDevTools={state,set:(k,v)=>set(k,v,{stage:k==='mwebWidth'||k==='appFull'||k==='theme'}),view:setView,open:setOpen,corner:setCorner};
 })();
 </script>
 </body>

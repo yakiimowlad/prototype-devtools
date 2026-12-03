@@ -19,6 +19,7 @@ def build_panel():
     css = re.sub(r"@media\(min-width:640px\)\{[^\n]*\}\n", "", css)
     css = css.replace("body.ppopen .ppfab", ":host(.ppopen) .ppfab")
     css = ":host{--accent:#3758C9;--pp-ease:cubic-bezier(.32,.72,0,1)}\n" + css
+    css = css.replace("[data-pp-theme=dark]", ":host([data-pp-theme=dark])")
     shell = '<button class="ppfab"' + demo.split('<button class="ppfab"', 1)[1].split("</aside>", 1)[0] + "</aside>"
     js = demo.split("<script>", 1)[1].split("</script>", 1)[0]
     start = js.index("const CONFIG=")
@@ -31,16 +32,21 @@ const body=$('ppBody'), P=$('ppPanel'), FAB=$('ppFab');
 const custom=JSON.parse(document.getElementById('prototype-devtools-config').textContent);
 const CONFIG={
   storageKey:'prototype-devtools:'+location.pathname,
-  basic:[],advanced:[],checks:[],availability:{site:true,mweb:false,app:false},
+  basic:[],advanced:[],checks:[],
   ...custom,
-  defaults:{view:'site',mwebWidth:390,appFull:false,...custom.defaults}
+  availability:{site:true,mweb:true,wide:true,app:false,...custom.availability},
+  defaults:{view:'site',theme:'system',mwebWidth:390,appFull:false,...custom.defaults}
 };
 """ + js[end:]
     start = js.index("function drawStage()")
     end = js.index("/* ---------- элементы панели", start)
     js = js[:start] + """function drawStage(){
+  const resolvedTheme=applyTheme();
+  document.documentElement.dataset.prototypeTheme=resolvedTheme;
+  document.documentElement.style.colorScheme=resolvedTheme;
+  document.documentElement.dataset.prototypeView=state.view;
   B.dispatchEvent(new CustomEvent('prototype-devtools:change',{
-    bubbles:true,composed:true,detail:{...state}
+    bubbles:true,composed:true,detail:{...state,resolvedTheme}
   }));
 }
 """ + js[end:]
@@ -55,7 +61,7 @@ const CONFIG={
 
 def install(path):
     original = path.read_bytes().decode("utf-8")
-    config = '{"checks":[["Сайт","unchecked","Нужен прогон"],["Адаптив","unchecked","Нужен прогон"],["МП","unchecked","Нужно проверить наличие отдельной версии"]]}'
+    config = '{"checks":[["Сайт","unchecked","Нужен прогон"],["Адаптив","unchecked","Нужен прогон"],["МП","unchecked","Нужно проверить наличие отдельной версии"],["Тема","unchecked","Проверить цвета прототипа"]]}'
     start, end = original.find(START), original.find(END)
     if start >= 0 or end >= 0:
         if start < 0 or end < start or original.count(START) != 1 or original.count(END) != 1:
