@@ -35,7 +35,7 @@ const CONFIG={
   basic:[],advanced:[],controls:[],checks:[],reviewVariants:[],
   ...custom,
   availability:{site:true,mweb:true,wide:true,app:false,...custom.availability},
-  defaults:{view:'site',theme:'system',mwebWidth:390,appFull:false,...custom.defaults}
+  defaults:{view:'site',theme:'system',appFull:false,...custom.defaults}
 };
 """ + js[end:]
     start = js.index("function drawStage()")
