@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DevTools · Демо</title>
+<!--
+  Болванка панели настроек для HTML-прототипов. Один файл, без зависимостей.
+  Что менять: раздел CONFIG в скрипте (настройки) и функцию renderView (ваш экран).
+  Подробности: SKILL.md и integration.md
+-->
+<style>
+:root{color-scheme:light;--page:#ECECEE;--line:#D9D9DE;--text:#1D1D1F;--sub:#6E6E73;--accent:#3758C9;--pp-ease:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip}
+body{min-height:100vh;background:var(--page);color:var(--text);font:14px/20px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,system-ui,sans-serif}
+[hidden]{display:none!important}
+
+/* ---------- сцена: сайт, мобильная версия сайта, приложение ---------- */
+.stage{padding-block:24px 48px;padding-inline:16px;display:flex;justify-content:center;overflow:clip}
+.site{width:1440px;flex:none;background:#fff;box-shadow:0 0 0 1px var(--line);transform-origin:top center}
+.site-top{height:72px;display:flex;align-items:center;padding:0 40px;border-bottom:1px solid var(--line);font-weight:600}
+.mweb{flex:none;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:clip;box-shadow:0 12px 40px rgba(0,0,0,.12);transition:width .2s}
+.mweb-top{height:56px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);font-weight:600}
+.phone{flex:none;width:395px;padding:10px;border-radius:56px;background:#141414;box-shadow:0 20px 60px rgba(0,0,0,.25);transform-origin:top center}
+.screen{height:812px;border-radius:46px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.phone.full .screen{height:auto;min-height:812px}
+.status{flex:none;height:54px;display:flex;align-items:flex-end;padding:0 32px 8px;font-weight:600}
+.app-top{flex:none;height:44px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.view{flex:1;min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.site .view{padding:32px 40px;min-height:640px}
+.mweb .view{min-height:600px}
+.ph{padding:16px;border:1px dashed #BDBDC4;border-radius:12px;color:var(--sub)}
+.ph b{display:block;color:var(--text);margin-bottom:4px}
+.ph dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0}
+.ph dt{color:var(--sub)}.ph dd{margin:0;color:var(--text)}
+
+/* ---------- кнопка настроек ---------- */
+.ppfab,.pppanel{--pp-sep:rgba(60,60,67,.18);--pp-sub:#6E6E73;--pp-fill:rgba(118,118,128,.12);font:13px/18px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,system-ui,sans-serif;color:#1D1D1F;-webkit-font-smoothing:antialiased}
+.ppfab{position:fixed;right:16px;top:16px;z-index:60;width:44px;height:44px;padding:0;border-radius:14px;border:.5px solid rgba(0,0,0,.1);background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 4px 16px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .15s,opacity .2s}
+.ppfab:hover{transform:scale(1.06)}
+.ppfab.br,.ppfab.bl{top:auto;bottom:24px}
+.ppfab.tl,.ppfab.bl{right:auto;left:16px}
+.ppfab.drag{transition:none;cursor:grabbing;transform:scale(1.08);box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.ppfab:focus-visible,.pppanel :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.ppopen .ppfab{opacity:0;pointer-events:none}
+
+/* ---------- панель ---------- */
+.pppanel{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:100vw;z-index:70;padding-top:env(safe-area-inset-top,0px);display:flex;flex-direction:column;background:rgba(246,246,246,.86);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-left:.5px solid var(--pp-sep);box-shadow:-8px 0 32px rgba(0,0,0,.08);transform:translateX(100%);visibility:hidden;transition:transform .25s var(--pp-ease),visibility 0s .25s}
+.pppanel *{box-sizing:border-box}
+.pppanel.open{transform:none;visibility:visible;transition:transform .25s var(--pp-ease),visibility 0s}
+.pppanel.L{right:auto;left:0;border-left:0;border-right:.5px solid var(--pp-sep);box-shadow:8px 0 32px rgba(0,0,0,.08);transform:translateX(-100%)}
+.pppanel.L.open{transform:none}
+/* сцена сдвигается и центрируется в свободной части окна */
+@media(min-width:640px){body{transition:padding .25s var(--pp-ease)}body.ppopen{padding-right:320px}body.ppopen.ppL{padding-right:0;padding-left:320px}}
+@media(max-width:639px){.pppanel{width:100vw}}
+@media(prefers-reduced-motion:reduce){.pppanel,.pppanel.open,.ppfab,body{transition:none!important}}
+
+.pph{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px 0 16px;flex:none}
+.pph h2{margin:0;font-size:15px;line-height:20px;font-weight:600}
+.ppx{display:flex;gap:2px}
+.ppib{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--pp-sub);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ppib:hover{background:var(--pp-fill);color:#1D1D1F}
+.ppbody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 16px}
+.pps h3{margin:16px 4px 6px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--pp-sub)}
+.pps:first-child h3{margin-top:2px}
+.kgstack{display:flex;flex-direction:column;gap:8px}
+.kgg{background:#fff;border-radius:10px;overflow:hidden}
+.kgg>*{position:relative}
+.kgg>*+*::before{content:"";position:absolute;top:0;left:12px;right:0;height:.5px;background:var(--pp-sep)}
+.kgrow{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;cursor:pointer}
+.kgrow .t{flex:1;min-width:0}
+.kgrowc{padding:8px 12px 10px}
+.kgl{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+
+.kgseg{display:flex;gap:2px;width:100%;padding:2px;background:var(--pp-fill);border-radius:9px}
+.kgseg>button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 2px;border:0;border-radius:7px;background:transparent;color:#1D1D1F;font-family:inherit;font-size:12px;font-weight:500;line-height:16px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.kgseg>button[aria-pressed=true]{background:#fff;box-shadow:0 .5px 1px rgba(0,0,0,.12),0 2px 5px rgba(0,0,0,.08)}
+
+.sw{position:relative;flex:none;width:44px;height:26px;padding:0;border:0;border-radius:13px;background:#C9C9C9;cursor:pointer;transition:background .2s}
+.sw i{position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--accent)}
+.sw[aria-checked=true] i{transform:translateX(18px)}
+
+.stp{display:inline-flex;align-items:center;gap:6px}
+.stb{width:32px;height:32px;border:0;border-radius:10px;background:var(--pp-fill);color:#1D1D1F;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;transition:background .15s,transform .1s}
+.stb:hover{background:rgba(118,118,128,.2)}
+.stb:active{transform:scale(.94);background:rgba(118,118,128,.28)}
+.kgnum input{width:64px;height:32px;border:0;border-radius:7px;background:var(--pp-fill);padding:0 8px;text-align:right;font:inherit;color:#1D1D1F;-moz-appearance:textfield}
+.kgnum input::-webkit-outer-spin-button,.kgnum input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pppanel input[type=range]{display:block;width:100%;margin:2px 0 8px;accent-color:var(--accent)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;height:24px;padding:0 10px;border:0;border-radius:12px;background:var(--pp-fill);color:#1D1D1F;font-family:inherit;font-size:12px;font-weight:500;line-height:16px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--accent);color:#fff}
+
+.kgx summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;font-weight:500;cursor:pointer}
+.kgx summary::-webkit-details-marker{display:none}
+.kgx summary::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--pp-sub);border-bottom:1.5px solid var(--pp-sub);transform:rotate(-45deg);transition:transform .2s}
+.kgx[open] summary::after{transform:rotate(45deg)}
+.kgadv>*+*{border-top:.5px solid var(--pp-sep)}
+.kgf{margin:14px 4px 0;font-size:11px;line-height:15px;color:var(--pp-sub)}
+.ppcheck{min-height:44px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ppcheck small{display:block;color:var(--pp-sub);font-size:11px;line-height:16px}
+.ppstate{flex:none;font-size:11px;font-weight:600;color:#685027}
+.ppstate[data-status=ok]{color:#267348}
+.ppfab{right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top))}
+.ppfab.br,.ppfab.bl{bottom:max(24px,env(safe-area-inset-bottom))}
+.ppfab.tl,.ppfab.bl{left:max(16px,env(safe-area-inset-left))}
+.ppbody{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.kgseg>button:disabled,.sw:disabled{opacity:.45;cursor:default}
+@media(prefers-reduced-motion:reduce){.pppanel *,.mweb{transition:none!important}}
+.pp-demo-card{padding:24px;border:1px solid var(--line);border-radius:16px;background:white;color:var(--text);max-width:560px}
+.pp-demo-card[data-density=compact]{padding:16px}
+.pp-demo-card h1{font-size:clamp(20px,4cqw,36px);line-height:1.15;letter-spacing:-.03em;margin:0 0 8px}
+.pp-demo-card p{color:var(--sub);margin:0}
+.pp-demo-card dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.pp-demo-card dd{margin:0;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage"></div>
+
+<button class="ppfab" id="ppFab" type="button" aria-expanded="false" aria-controls="ppPanel" aria-label="Настройки прототипа" title="Настройки (S). Можно перетащить в любой угол">
+ <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+ 
+</button>
+
+<aside class="pppanel" id="ppPanel" aria-label="Настройки прототипа" aria-hidden="true">
+ <header class="pph"><h2>DevTools</h2><span class="ppx">
+  <button class="ppib" id="ppReset" type="button" aria-label="Сбросить настройки" title="Сбросить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg></button>
+  <button class="ppib" id="ppClose" type="button" aria-label="Закрыть панель" title="Закрыть (Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+ </span></header>
+ <div class="ppbody" id="ppBody"></div>
+</aside>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= CONFIG: настройки прототипа =================
+   Типы полей: segment, switch, number.
+   key      — имя значения в состоянии state
+   when     — необязательное условие показа: state => true / false
+   Группа «basic» видна всегда, «advanced» спрятана под «Расширенные». */
+const CONFIG={
+  storageKey:'prototype-devtools-demo-v1',
+  // Статусы демо. В проекте заполните их по фактическим проверкам.
+  checks:[['Сайт','ok','Демонстрационный экран сайта'],['Адаптив','unchecked','Пять ширин мобильной сцены в демо'],['МП','ok','Демонстрационный экран приложения']],
+  basic:[
+    {section:'Вид',items:[
+      {type:'segment',key:'stage',options:[['current','Как сейчас'],['next','Как будет']]},
+      {type:'segment',key:'variant',label:'Вариант',options:[['A','А'],['B','Б']],when:s=>s.stage==='next'}
+    ]},
+    {section:'Данные',items:[
+      {type:'number',key:'amount',label:'Значение',min:0,max:8000,step:50,unit:'',chips:[500,1000,2000,4000]},
+      {type:'segment',key:'scenario',label:'Сценарий',options:[['s1','Первый'],['s2','Второй'],['s3','Третий']]}
+    ]}
+  ],
+  advanced:[
+    {type:'switch',key:'motion',label:'Анимация смены варианта'},
+    {type:'switch',key:'showDetails',label:'Показывать дополнительные данные'},
+    {type:'segment',key:'density',label:'Плотность',options:[['normal','Обычная'],['compact','Плотная']]}
+  ],
+  defaults:{view:'site',mwebWidth:375,appFull:false,stage:'next',variant:'A',amount:1000,scenario:'s1',motion:true,showDetails:true,density:'normal'}
+};
+
+/* ================= ЭКРАН: замените содержимое на свой макет =================
+   Вызывается при каждом изменении настроек. kind: site, mweb, app */
+function renderView(el,state,kind){
+  const previous = el.firstElementChild?.dataset.variant;
+  const variant = state.stage === 'next' ? state.variant : 'current';
+  const heading = variant === 'A' ? 'Обзор проекта' : variant === 'B' ? 'Детали проекта' : 'Проект';
+  el.innerHTML = `<article class="pp-demo-card" data-variant="${esc(variant)}" data-density="${esc(state.density)}"><h1>${heading}</h1>
+    <p>${kind==='app'?'Экран приложения':kind==='mweb'?'Мобильный веб':'Десктопный веб'}</p>
+    ${state.showDetails ? `<dl><dt>Значение</dt><dd>${esc(state.amount)}</dd><dt>Сценарий</dt><dd>${esc(({s1:'Первый',s2:'Второй',s3:'Третий'})[state.scenario])}</dd></dl>` : ''}
+  </article>`;
+  if(previous && previous!==variant && state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    el.firstElementChild.animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease-out'});
+  }
+}
+/* ===== */
+
+const $=id=>document.getElementById(id);
+const stageEl=$('stage'), body=$('ppBody'), P=$('ppPanel'), FAB=$('ppFab'), B=document.body;
+const load=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } };
+const save=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+const SK=CONFIG.storageKey;
+const state=Object.assign({},CONFIG.defaults,load(SK,{}));
+const ICON={site:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+ app:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>'};
+const availability=CONFIG.availability ?? {site:true,mweb:true,app:true};
+if(!availability[state.view]) state.view=['site','mweb','app'].find(k=>availability[k]) ?? CONFIG.defaults.view;
+let lastSite=state.view==='mweb'?'mweb':'site';
+
+/* ---------- сцена ---------- */
+function drawStage(){
+  if(state.view==='site') stageEl.innerHTML='<div class="site" id="frame"><div class="site-top">Сайт, 1440</div><div class="view" id="view"></div></div>';
+  else if(state.view==='mweb') stageEl.innerHTML=`<div class="mweb" id="frame" style="width:${state.mwebWidth}px"><div class="mweb-top">Мобильная версия сайта</div><div class="view" id="view"></div></div>`;
+  else stageEl.innerHTML=`<div class="phone${state.appFull?' full':''}" id="frame"><div class="screen"><div class="status">16:41</div><div class="app-top">Приложение</div><div class="view" id="view"></div></div></div>`;
+  renderView($('view'),state,state.view); fit();
+}
+/* макет вписывается в свободную ширину и, для телефона, в высоту окна */
+function fit(){ const f=$('frame'); if(!f) return; f.style.zoom=''; const w=Math.max(1,stageEl.clientWidth-32); let z=Math.min(1,w/f.offsetWidth);
+  if(state.view==='app'&&!state.appFull) z=Math.min(z,Math.max(1,innerHeight-48)/f.offsetHeight); f.style.zoom=z<1?z:''; }
+
+/* ---------- элементы панели ---------- */
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const seg=(key,opts)=>`<div class="kgseg" role="group" aria-label="${esc(key)}" data-seg="${esc(key)}">${opts.map(o=>`<button type="button" data-v="${esc(o[0])}"${key==='view:main'&&(o[0]==='app'?!availability.app:!availability.site&&!availability.mweb)?' disabled':''} aria-pressed="${String(state[key])===String(o[0])}">${o[2]||''}<span>${esc(o[1])}</span></button>`).join('')}</div>`;
+const sw=(key,label)=>`<div class="kgrow" data-rowsw="${esc(key)}"><span class="t">${esc(label)}</span><button type="button" class="sw" role="switch" data-sw="${esc(key)}" aria-checked="${!!state[key]}" aria-label="${esc(label)}"><i></i></button></div>`;
+function field(f){
+  if(f.when&&!f.when(state)) return '';
+  if(f.type==='switch') return sw(f.key,f.label);
+  if(f.type==='segment') return `<div class="kgrowc">${f.label?`<div class="kgl">${esc(f.label)}</div>`:''}${seg(f.key,f.options)}</div>`;
+  if(f.type==='number') return `<div class="kgrow"><span class="t">${esc(f.label)}</span><span class="stp"><button type="button" class="stb" data-step="${esc(f.key)}" data-d="-1" aria-label="Уменьшить"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="kgnum"><input type="number" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}"></span><button type="button" class="stb" data-step="${esc(f.key)}" data-d="1" aria-label="Увеличить"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9M7 2.5v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
+    <div class="kgrowc"><input type="range" data-num="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" aria-label="${esc(f.label)}">${f.chips?`<span class="chips">${f.chips.map(c=>`<button type="button" data-chip="${esc(f.key)}" data-v="${c}" aria-pressed="${state[f.key]===c}">${c}</button>`).join('')}</span>`:''}</div>`;
+  return '';
+}
+const findField=key=>{ for(const s of CONFIG.basic) for(const f of s.items) if(f.key===key) return f; return CONFIG.advanced.find(f=>f.key===key); };
+
+function drawPanel(){
+  const advOpen=!!(body.querySelector('.kgx')&&body.querySelector('.kgx').open), top=body.scrollTop;
+  /* служебная часть: сайт, приложение, мобильная версия, ширина, экран целиком */
+  let h=`<section class="pps"><h3>Просмотр</h3><div class="kgstack">`
+   +seg('view:main',[['site','Сайт',ICON.site],['app','МП',ICON.app]]).replace(/aria-pressed="[^"]*"/g,'').replace(/data-v="site"/,`data-v="site" aria-pressed="${state.view!=='app'}"`).replace(/data-v="app"/,`data-v="app" aria-pressed="${state.view==='app'}"`)
+   +(state.view!=='app'&&availability.site&&availability.mweb?`<div class="kgg">${sw('__mweb','Мобильная версия сайта').replace(/aria-checked="[^"]*"/,`aria-checked="${state.view==='mweb'}"`)}</div>`:'')
+   +(state.view==='mweb'?`<div class="kgg"><div class="kgrowc"><div class="kgl">Ширина экрана</div>${seg('mwebWidth',[[320,'320'],[375,'375'],[390,'390'],[420,'420'],[430,'430']])}</div></div>`:'')
+   +(state.view==='app'?`<div class="kgg">${sw('appFull','Экран целиком, как в макете')}</div>`:'')
+   +`</div></section>`;
+  CONFIG.basic.forEach(s=>{ const inner=s.items.map(field).filter(Boolean); if(inner.length) h+=`<section class="pps"><h3>${esc(s.section)}</h3><div class="kgg">${inner.join('')}</div></section>`; });
+  const adv=CONFIG.advanced.map(field).filter(Boolean);
+  if(adv.length) h+=`<section class="pps"><h3>Дополнительно</h3><div class="kgg"><details class="kgx"${advOpen?' open':''}><summary>Расширенные</summary><div class="kgadv">${adv.join('')}</div></details></div></section>`;
+  if(CONFIG.checks?.length) h+=`<section class="kks"><h3>Готовность прототипа</h3><div class="kgg">${CONFIG.checks.map(([label,status,note])=>`<div class="ppcheck"><span>${esc(label)}<small>${esc(note)}</small></span><span class="ppstate" data-status="${esc(status)}">${status==='ok'?'✓ Проверено':status==='missing'?'! Нет версии':status==='issue'?'! Есть проблема':'• Нужна проверка'}</span></div>`).join('')}</div></section>`;
+  h+='<p class="kgf">S — открыть и закрыть панель, Esc — закрыть.</p>';
+  const active=document.activeElement;
+  const controls=[...body.querySelectorAll('button,input,summary')];
+  const focusIndex=controls.indexOf(active);
+  const oldMarkup=focusIndex>=0?active.cloneNode(true):null;
+  if(oldMarkup && active.parentElement?.dataset.seg) oldMarkup.dataset.group=active.parentElement.dataset.seg;
+  body.innerHTML=h; body.scrollTop=top;
+  if(oldMarkup){
+    const candidates=[...body.querySelectorAll('button,input,summary')];
+    const signature=el=>JSON.stringify([el.tagName,el.type,el.parentElement?.dataset.seg ?? el.dataset.group,Object.entries(el.dataset).filter(([key])=>key!=='group'),el.getAttribute('aria-label'),el.textContent]);
+    (candidates.find(el=>signature(el)===signature(oldMarkup)) ?? candidates[focusIndex] ?? $('ppClose')).focus({preventScroll:true});
+  }
+}
+
+function set(key,val,opts){ state[key]=val; save(SK,state); if(opts&&opts.stage) drawStage(); else { const v=$('view'); if(v) renderView(v,state,state.view); } if(!(opts&&opts.keepPanel)) drawPanel(); }
+function setView(v){ if(!availability[v]) return; state.view=v; if(v!=='app') lastSite=v; save(SK,state); drawStage(); drawPanel(); }
+
+body.addEventListener('click',e=>{
+  const s=e.target.closest('[data-seg] button');
+  if(s){ const key=s.parentNode.dataset.seg, raw=s.dataset.v;
+    if(key==='view:main'){ if(raw==='app') setView('app'); else if(state.view==='app') setView(availability[lastSite]?lastSite:(availability.site?'site':'mweb')); return; }
+    const num=typeof CONFIG.defaults[key]==='number'; set(key,num?+raw:raw,{stage:key==='mwebWidth'}); return; }
+  const c=e.target.closest('[data-chip]'); if(c){ set(c.dataset.chip,+c.dataset.v); return; }
+  const r=e.target.closest('[data-rowsw]');
+  if(r){ const k=r.dataset.rowsw; if(k==='__mweb'){ setView(state.view==='mweb'?'site':'mweb'); return; } set(k,!state[k],{stage:k==='appFull'}); }
+});
+body.addEventListener('input',e=>{ const k=e.target.dataset.num; if(!k) return; const f=findField(k), v=Math.max(f.min,Math.min(f.max,+e.target.value||0)); set(k,v,{keepPanel:true});
+  body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ if(i!==e.target) i.value=v; });
+  body.querySelectorAll(`[data-chip="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v)); });
+/* кнопки − и +: шаг по клику, удержание повторяет */
+(function(){ let t=null,iv=null; const stop=()=>{ clearTimeout(t); clearInterval(iv); };
+  const step=b=>{ const k=b.dataset.step, f=findField(k), d=+b.dataset.d*f.step, v=Math.max(f.min,Math.min(f.max,state[k]+d)); set(k,v,{keepPanel:true});
+    body.querySelectorAll(`[data-num="${k}"]`).forEach(i=>{ i.value=v; }); body.querySelectorAll(`[data-chip="${k}"]`).forEach(c=>c.setAttribute('aria-pressed',+c.dataset.v===v)); };
+  body.addEventListener('pointerdown',e=>{ const b=e.target.closest('[data-step]'); if(!b||e.button) return; step(b); t=setTimeout(()=>{ iv=setInterval(()=>step(b),70); },400); });
+  addEventListener('pointerup',stop); addEventListener('pointercancel',stop);
+  body.addEventListener('keydown',e=>{ const b=e.target.closest('[data-step]'); if(b&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); step(b); } }); })();
+
+/* ---------- открытие панели ---------- */
+let open=false;
+function setOpen(v,focus){ open=v; P.inert=!v; FAB.tabIndex=v?-1:0; P.classList.toggle('open',v); B.classList.toggle('ppopen',v); P.setAttribute('aria-hidden',!v); FAB.setAttribute('aria-expanded',v);
+  if(focus){ if(v){ const f=P.querySelector('button'); if(f) f.focus({preventScroll:true}); } else FAB.focus({preventScroll:true}); } }
+$('ppClose').onclick=()=>setOpen(false,true);
+$('ppReset').onclick=()=>{ Object.assign(state,CONFIG.defaults); if(!availability[state.view]) state.view=['site','mweb','app'].find(k=>availability[k]) ?? CONFIG.defaults.view; lastSite=availability.site?'site':'mweb'; try{ localStorage.removeItem(SK); localStorage.removeItem(SK+':corner'); }catch(e){} setCorner('tr'); drawStage(); drawPanel(); };
+addEventListener('keydown',e=>{ const tag=(e.target.tagName||'').toLowerCase(); if(e.key==='Escape'&&open){ setOpen(false,true); return; }
+  if((e.key==='s'||e.key==='S'||e.code==='KeyS')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&!e.target.isContentEditable&&!/input|textarea|select/.test(tag)) setOpen(!open,true); });
+
+/* ---------- кнопка: перетаскивается и прилипает к ближайшему углу ---------- */
+function setCorner(c){ if(!['tl','tr','bl','br'].includes(c)) return; FAB.classList.remove('tl','tr','bl','br'); FAB.classList.add(c); P.classList.toggle('L',c[1]==='l'); B.classList.toggle('ppL',c[1]==='l'); FAB.style.left=FAB.style.top=FAB.style.right=FAB.style.bottom=''; save(SK+':corner',c); }
+let drag=null,moved=false;
+FAB.addEventListener('pointerdown',e=>{ if(e.button) return; const r=FAB.getBoundingClientRect(); drag={dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY}; moved=false; FAB.setPointerCapture(e.pointerId); });
+FAB.addEventListener('pointermove',e=>{ if(!drag) return; if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return;
+  if(!moved){ moved=true; FAB.classList.add('drag'); }
+  FAB.style.right=FAB.style.bottom='auto'; FAB.style.left=Math.max(4,Math.min(innerWidth-48,e.clientX-drag.dx))+'px'; FAB.style.top=Math.max(4,Math.min(innerHeight-48,e.clientY-drag.dy))+'px'; });
+const endDrag=()=>{ if(!drag) return; drag=null; FAB.classList.remove('drag'); if(!moved) return; const r=FAB.getBoundingClientRect(); setCorner((r.top+r.height/2<innerHeight/2?'t':'b')+(r.left+r.width/2<innerWidth/2?'l':'r')); };
+FAB.addEventListener('pointerup',endDrag); FAB.addEventListener('pointercancel',endDrag);
+FAB.addEventListener('click',e=>{ if(moved){ moved=false; e.preventDefault(); return; } setOpen(true,true); });
+
+/* ---------- старт ---------- */
+addEventListener('resize',fit);
+if(window.ResizeObserver) new ResizeObserver(fit).observe(stageEl);
+const savedCorner=load(SK+':corner','tr');
+setCorner(['tl','tr','bl','br'].includes(savedCorner)?savedCorner:'tr'); drawStage(); drawPanel(); setOpen(open,false);
+/* доступ снаружи: Settings.state, Settings.set('amount', 1500) */
+window.PrototypeDevTools={state,set:(k,v)=>set(k,v,{stage:k==='mwebWidth'||k==='appFull'}),view:setView,open:setOpen,corner:setCorner};
+})();
+</script>
+</body>
+</html>
