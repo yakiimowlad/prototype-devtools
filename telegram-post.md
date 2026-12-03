@@ -15,4 +15,4 @@
 https://github.com/yakiimowlad/prototype-devtools/blob/main/SKILL.md
 ```
 
-[DevTools на GitHub](https://github.com/yakiimowlad/prototype-devtools)
+[Открыть демо](https://yakiimowlad.github.io/prototype-devtools/devtools.html) · [DevTools на GitHub](https://github.com/yakiimowlad/prototype-devtools)
